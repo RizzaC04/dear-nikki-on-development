@@ -426,7 +426,7 @@ export default function MyProfile({ onNavigateHome }) {
           {/* Albums & Entries */}
           <div className="space-y-5">
             {/* Memories we share */}
-              <Card className="gsap-profile-scroll bg-white rounded-2xl border-[#EAE2D8] shadow-[0_2px_12px_rgba(59,49,44,0.03)] py-5">
+              <Card className="gsap-profile-item bg-white rounded-2xl border-[#EAE2D8] shadow-[0_2px_12px_rgba(59,49,44,0.03)] py-5">
                 <CardContent className="px-5 space-y-4">
                   <div className="flex items-start justify-between gap-4">
                     <div>
@@ -482,7 +482,7 @@ export default function MyProfile({ onNavigateHome }) {
               </Card>
 
               {/* Pages from my diary */}
-              <div className="gsap-profile-scroll space-y-4">
+              <div className="space-y-4">
                 <div className="flex items-center justify-between">
                   <h2 className="font-serif text-lg text-[#2E2623]">Pages from my diary</h2>
                   <Button
@@ -497,7 +497,7 @@ export default function MyProfile({ onNavigateHome }) {
                 </div>
 
                 {/* Mini Composer */}
-                <Card className="bg-white rounded-2xl border-[#EAE2D8] shadow-[0_2px_12px_rgba(59,49,44,0.03)] py-4">
+                <Card className="gsap-profile-scroll bg-white rounded-2xl border-[#EAE2D8] shadow-[0_2px_12px_rgba(59,49,44,0.03)] py-4">
                   <CardContent className="px-5">
                     <div className="flex items-start gap-3">
                       <Avatar className="size-9 border border-[#EAE2D8] shrink-0">
@@ -540,7 +540,7 @@ export default function MyProfile({ onNavigateHome }) {
                 </Card>
 
                 {/* Sample Diary Post */}
-                <Card className="bg-white rounded-2xl border-[#EAE2D8] shadow-[0_2px_12px_rgba(59,49,44,0.03)] py-5">
+                <Card className="gsap-profile-scroll bg-white rounded-2xl border-[#EAE2D8] shadow-[0_2px_12px_rgba(59,49,44,0.03)] py-5">
                   <CardContent className="px-5 space-y-3.5">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-3">

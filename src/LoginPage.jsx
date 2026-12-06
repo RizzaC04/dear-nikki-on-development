@@ -9,6 +9,13 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Separator } from '@/components/ui/separator';
 import { Alert } from '@/components/ui/alert';
 
+const LOGIN_SLIDES = [
+  '/images/img_login.jpg',
+  '/images/img2_login.jpg',
+  '/images/img3_login.jpg',
+  '/images/img4_login.jpg',
+];
+
 export default function LoginPage({ onLoginSuccess, onSwitchToSignUp }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -35,6 +42,37 @@ export default function LoginPage({ onLoginSuccess, onSwitchToSignUp }) {
           stagger: 0.06,
           ease: 'power2.out',
         });
+
+        const slides = gsap.utils.toArray('.gsap-login-slide');
+        if (slides.length > 0) {
+          gsap.set(slides, { opacity: 0, scale: 1.12, xPercent: -2 });
+          gsap.set(slides[0], { opacity: 0.6 });
+
+          const tl = gsap.timeline({ repeat: -1 });
+          slides.forEach((slide, i) => {
+            const nextSlide = slides[(i + 1) % slides.length];
+            const panX = i % 2 === 0 ? 2 : -2;
+            const nextStartX = (i + 1) % 2 === 0 ? -2 : 2;
+
+            tl.to(slide, {
+              xPercent: panX,
+              scale: 1.06,
+              duration: 5,
+              ease: 'none',
+            })
+              .set(nextSlide, { xPercent: nextStartX, scale: 1.12 }, '>-1.2')
+              .to(
+                nextSlide,
+                { opacity: 0.6, duration: 1.2, ease: 'power2.inOut' },
+                '<'
+              )
+              .to(
+                slide,
+                { opacity: 0, duration: 1.2, ease: 'power2.inOut' },
+                '<'
+              );
+          });
+        }
       });
     },
     { scope: containerRef }
@@ -75,11 +113,14 @@ export default function LoginPage({ onLoginSuccess, onSwitchToSignUp }) {
     <div ref={containerRef} className="min-h-screen grid grid-cols-1 md:grid-cols-2 bg-[#FAF6F0] text-[#3B312C]">
       {/* Left Visual Panel */}
       <div className="relative hidden md:flex flex-col items-center justify-center overflow-hidden bg-[#3B312C] p-10 text-white">
-        <img
-          src="https://images.unsplash.com/photo-1517842645767-c639042777db?auto=format&fit=crop&w=1200&q=80"
-          alt="Cozy diary journaling"
-          className="absolute inset-0 h-full w-full object-cover opacity-55"
-        />
+        {LOGIN_SLIDES.map((src, index) => (
+          <img
+            key={src}
+            src={src}
+            alt={`Cozy diary journaling ${index + 1}`}
+            className="gsap-login-slide absolute inset-0 h-full w-full object-cover opacity-60 will-change-transform"
+          />
+        ))}
         <div className="absolute inset-0 bg-gradient-to-t from-[#2E2623]/80 via-[#2E2623]/35 to-[#2E2623]/50" />
 
         <div className="gsap-login-hero relative z-10 max-w-sm text-center space-y-4">

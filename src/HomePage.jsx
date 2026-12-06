@@ -203,7 +203,7 @@ export default function HomePage({ onOpenProfile }) {
       </header>
 
       {/* Main 3-Column Layout */}
-      <div className="max-w-[1320px] mx-auto px-4 sm:px-6 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <div className="max-w-330 mx-auto px-4 sm:px-6 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Left Sidebar */}
         <aside className="gsap-home-col lg:col-span-3 lg:sticky lg:top-22 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto no-scrollbar space-y-6">
           {/* User Profile */}
