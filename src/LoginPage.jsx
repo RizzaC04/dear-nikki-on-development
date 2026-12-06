@@ -1,4 +1,6 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import gsap from 'gsap';
+import { useGSAP } from '@gsap/react';
 import { useGoogleLogin } from '@react-oauth/google';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -14,6 +16,29 @@ export default function LoginPage({ onLoginSuccess, onSwitchToSignUp }) {
   const [rememberMe, setRememberMe] = useState(true);
   const [error, setError] = useState('');
   const [submitted, setSubmitted] = useState(false);
+  const containerRef = useRef(null);
+
+  useGSAP(
+    () => {
+      const mm = gsap.matchMedia();
+      mm.add('(prefers-reduced-motion: no-preference)', () => {
+        gsap.from('.gsap-login-hero', {
+          y: 20,
+          opacity: 0,
+          duration: 0.75,
+          ease: 'power3.out',
+        });
+        gsap.from('.gsap-login-item', {
+          y: 14,
+          opacity: 0,
+          duration: 0.55,
+          stagger: 0.06,
+          ease: 'power2.out',
+        });
+      });
+    },
+    { scope: containerRef }
+  );
 
   const googleLogin = useGoogleLogin({
     onSuccess: async (tokenResponse) => {
@@ -47,7 +72,7 @@ export default function LoginPage({ onLoginSuccess, onSwitchToSignUp }) {
   };
 
   return (
-    <div className="min-h-screen grid grid-cols-1 md:grid-cols-2 bg-[#FAF6F0] text-[#3B312C]">
+    <div ref={containerRef} className="min-h-screen grid grid-cols-1 md:grid-cols-2 bg-[#FAF6F0] text-[#3B312C]">
       {/* Left Visual Panel */}
       <div className="relative hidden md:flex flex-col items-center justify-center overflow-hidden bg-[#3B312C] p-10 text-white">
         <img
@@ -57,7 +82,7 @@ export default function LoginPage({ onLoginSuccess, onSwitchToSignUp }) {
         />
         <div className="absolute inset-0 bg-gradient-to-t from-[#2E2623]/80 via-[#2E2623]/35 to-[#2E2623]/50" />
 
-        <div className="relative z-10 max-w-sm text-center space-y-4">
+        <div className="gsap-login-hero relative z-10 max-w-sm text-center space-y-4">
           <p className="text-[11px] uppercase tracking-[0.18em] text-[#F7DFE0] font-medium">
             Your little corner
           </p>
@@ -75,7 +100,7 @@ export default function LoginPage({ onLoginSuccess, onSwitchToSignUp }) {
       <div className="min-h-screen bg-white flex flex-col justify-center items-center px-6 py-6 sm:px-12">
         <div className="w-full max-w-sm">
           {/* Top brand logo */}
-          <div className="flex justify-center mb-2">
+          <div className="gsap-login-item flex justify-center mb-2">
             <img
               src="/images/Dear 日記 logo.png"
               alt="Dear 日記 logo"
@@ -83,7 +108,7 @@ export default function LoginPage({ onLoginSuccess, onSwitchToSignUp }) {
             />
           </div>
 
-          <div className="text-center mb-5">
+          <div className="gsap-login-item text-center mb-5">
             <p className="text-[10px] uppercase tracking-[0.14em] text-[#B85D67] font-medium mb-1">
               MAKE YOUR SWEET MOMENTS LAST FOREVER
             </p>
@@ -117,7 +142,7 @@ export default function LoginPage({ onLoginSuccess, onSwitchToSignUp }) {
               </Button>
             </div>
           ) : (
-            <form onSubmit={handleSubmit} className="space-y-3" noValidate>
+            <form onSubmit={handleSubmit} className="gsap-login-item space-y-3" noValidate>
               {error && (
                 <Alert className="rounded-xl bg-[#F7DFE0]/70 border-[#E8B4B9] px-3.5 py-2 text-xs text-[#8C4B52]">
                   {error}

@@ -1,4 +1,6 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import gsap from 'gsap';
+import { useGSAP } from '@gsap/react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -41,6 +43,23 @@ export default function SignInPage({ onSignUpSuccess, onSwitchToLogin }) {
   });
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
+  const containerRef = useRef(null);
+
+  useGSAP(
+    () => {
+      const mm = gsap.matchMedia();
+      mm.add('(prefers-reduced-motion: no-preference)', () => {
+        gsap.from('.gsap-signup-card', {
+          y: 18,
+          scale: 0.98,
+          opacity: 0,
+          duration: 0.55,
+          ease: 'power3.out',
+        });
+      });
+    },
+    { scope: containerRef }
+  );
 
   const handleChange = (field) => (e) => {
     setForm((prev) => ({ ...prev, [field]: e.target.value }));
@@ -77,8 +96,8 @@ export default function SignInPage({ onSignUpSuccess, onSwitchToLogin }) {
     'h-10 w-full rounded-2xl bg-white border-[#D8CEC3] px-3.5 text-sm text-[#3B312C] focus-visible:border-[#E3A5AC] focus-visible:ring-[#F7DFE0]';
 
   return (
-    <div className="min-h-screen bg-[#FAF6F0] text-[#3B312C] flex flex-col items-center justify-center px-4 py-6 sm:px-6">
-      <Card className="w-full max-w-lg rounded-3xl border-[#EAE2D8] bg-white shadow-[0_8px_30px_rgba(59,49,44,0.04)] py-6 sm:py-8">
+    <div ref={containerRef} className="min-h-screen bg-[#FAF6F0] text-[#3B312C] flex flex-col items-center justify-center px-4 py-6 sm:px-6">
+      <Card className="gsap-signup-card w-full max-w-lg rounded-3xl border-[#EAE2D8] bg-white shadow-[0_8px_30px_rgba(59,49,44,0.04)] py-6 sm:py-8">
         <CardHeader className="px-6 sm:px-8 pb-4 space-y-3">
           {/* Top Back Button & Brand */}
           <div className="flex items-center justify-between">

@@ -1,4 +1,9 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import gsap from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import { useGSAP } from '@gsap/react';
+
+gsap.registerPlugin(ScrollTrigger);
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -40,31 +45,51 @@ const SAMPLE_POSTS = [
   },
 ];
 
-const CIRCLE_MEMBERS = [
-  {
-    name: 'Sophie Miller',
-    initials: 'SM',
-    status: 'Enjoying the little things',
-    avatar: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=120&q=80',
-  },
-  {
-    name: 'Jamie Chen',
-    initials: 'JC',
-    status: 'Making sweet memories',
-    avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=120&q=80',
-  },
-  {
-    name: 'Lily Thompson',
-    initials: 'LT',
-    status: 'A new chapter awaits',
-    avatar: 'https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&w=120&q=80',
-  },
+const WEEKLY_MOODS = [
+  { day: 'M', mood: 'Grateful', color: 'bg-[#EA9FA7]' },
+  { day: 'T', mood: 'Calm', color: 'bg-[#9DB194]' },
+  { day: 'W', mood: 'Cozy', color: 'bg-[#E5C185]' },
+  { day: 'T', mood: 'Grateful', color: 'bg-[#EA9FA7]' },
+  { day: 'F', mood: 'Reflective', color: 'bg-[#C4A7B8]' },
+  { day: 'S', mood: null, color: 'bg-[#F5EFE8] border border-dashed border-[#D8CEC3]' },
+  { day: 'S', mood: null, color: 'bg-[#F5EFE8] border border-dashed border-[#D8CEC3]' },
 ];
 
-export default function HomePage() {
+export default function HomePage({ onOpenProfile }) {
   const [activeNav, setActiveNav] = useState('My home');
   const [activeTab, setActiveTab] = useState('Following');
   const [entryText, setEntryText] = useState('');
+  const containerRef = useRef(null);
+
+  useGSAP(
+    () => {
+      const mm = gsap.matchMedia();
+      mm.add('(prefers-reduced-motion: no-preference)', () => {
+        gsap.from('.gsap-home-col', {
+          y: 16,
+          opacity: 0,
+          duration: 0.55,
+          stagger: 0.08,
+          ease: 'power3.out',
+        });
+
+        gsap.utils.toArray('.gsap-feed-card').forEach((card) => {
+          gsap.from(card, {
+            y: 24,
+            opacity: 0,
+            duration: 0.55,
+            ease: 'power3.out',
+            scrollTrigger: {
+              trigger: card,
+              start: 'top 90%',
+              once: true,
+            },
+          });
+        });
+      });
+    },
+    { scope: containerRef }
+  );
 
   const navItems = [
     {
@@ -111,21 +136,24 @@ export default function HomePage() {
   ];
 
   return (
-    <div className="min-h-screen bg-[#FAF6F0] text-[#3B312C]">
+    <div ref={containerRef} className="min-h-screen bg-[#FAF6F0] text-[#3B312C]">
       {/* Top Navigation Bar */}
       <header className="sticky top-0 z-20 bg-white/95 backdrop-blur-xs border-b border-[#EAE2D8]">
-        <div className="max-w-[1320px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+        <div className="max-w-[1320px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4 lg:grid lg:grid-cols-12 lg:gap-6">
           {/* Logo */}
-          <div className="flex items-center shrink-0">
+          <div className="flex items-center gap-1.5 shrink-0 lg:col-span-3">
             <img
               src="/images/Dear 日記 logo.png"
               alt="Dear 日記"
-              className="h-11 w-auto object-contain"
+              className="h-14 w-auto object-contain"
             />
+            <span className="font-['Lora',serif] text-xl font-medium tracking-tight text-[#2E2623]">
+              Dear Nikki
+            </span>
           </div>
 
           {/* Search Bar */}
-          <div className="flex-1 max-w-xl">
+          <div className="flex-1 lg:col-span-6">
             <div className="relative">
               <svg
                 className="w-4 h-4 text-[#A69991] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none"
@@ -146,17 +174,7 @@ export default function HomePage() {
           </div>
 
           {/* Right Actions */}
-          <div className="flex items-center gap-3 shrink-0">
-            <Button
-              type="button"
-              className="rounded-full bg-[#EA9FA7] hover:bg-[#E28D96] text-white text-xs sm:text-sm px-4 cursor-pointer"
-            >
-              <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5Z" />
-              </svg>
-              <span>Write an entry</span>
-            </Button>
-
+          <div className="flex items-center justify-end gap-3 shrink-0 lg:col-span-3">
             <Button
               type="button"
               variant="ghost"
@@ -169,10 +187,17 @@ export default function HomePage() {
               </svg>
             </Button>
 
-            <Avatar className="size-8 border border-[#EAE2D8]">
-              <AvatarImage src="/images/Kotone.jpg" alt="Kotone Kiyama" className="object-cover" />
-              <AvatarFallback>KK</AvatarFallback>
-            </Avatar>
+            <button
+              type="button"
+              onClick={onOpenProfile}
+              aria-label="Open my profile"
+              className="rounded-full cursor-pointer"
+            >
+              <Avatar className="size-8 border border-[#EAE2D8]">
+                <AvatarImage src="/images/Kotone.jpg" alt="Kotone Kiyama" className="object-cover" />
+                <AvatarFallback>KK</AvatarFallback>
+              </Avatar>
+            </button>
           </div>
         </div>
       </header>
@@ -180,9 +205,13 @@ export default function HomePage() {
       {/* Main 3-Column Layout */}
       <div className="max-w-[1320px] mx-auto px-4 sm:px-6 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Left Sidebar */}
-        <aside className="lg:col-span-3 space-y-6">
+        <aside className="gsap-home-col lg:col-span-3 lg:sticky lg:top-22 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto no-scrollbar space-y-6">
           {/* User Profile */}
-          <div className="flex items-center gap-3 px-2">
+          <button
+            type="button"
+            onClick={onOpenProfile}
+            className="w-full flex items-center gap-3 px-2 py-1.5 rounded-2xl hover:bg-[#F3ECE3] transition-colors text-left cursor-pointer"
+          >
             <Avatar className="size-10 border border-[#EAE2D8]">
               <AvatarImage src="/images/Kotone.jpg" alt="Kotone Kiyama" className="object-cover" />
               <AvatarFallback>KK</AvatarFallback>
@@ -191,7 +220,7 @@ export default function HomePage() {
               <p className="text-sm font-medium text-[#2E2623]">Kotone Kiyama</p>
               <p className="text-xs text-[#8D7F77]">Your little corner</p>
             </div>
-          </div>
+          </button>
 
           {/* Primary Nav */}
           <nav className="space-y-1">
@@ -216,7 +245,7 @@ export default function HomePage() {
             })}
           </nav>
 
-          {/* My Diaries */}
+          {/* Recent Diaries */}
           <div className="px-2">
             <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#A69991] mb-3">
               My diaries
@@ -238,18 +267,6 @@ export default function HomePage() {
             </ul>
           </div>
 
-          {/* A little reminder */}
-          <Card className="rounded-2xl border-0 bg-[#EEF2EA] shadow-none py-4">
-            <CardContent className="px-4">
-              <p className="font-serif italic text-sm text-[#4A5344] mb-1">
-                A little reminder
-              </p>
-              <p className="text-xs text-[#6B7464] leading-relaxed">
-                Your everyday life is worth writing about.
-              </p>
-            </CardContent>
-          </Card>
-
           {/* Sidebar Footer */}
           <div className="px-2 space-y-1 text-[11px] text-[#A69991]">
             <p>
@@ -267,7 +284,7 @@ export default function HomePage() {
         </aside>
 
         {/* Center Feed */}
-        <main className="lg:col-span-6 space-y-5">
+        <main className="gsap-home-col lg:col-span-6 space-y-5">
           {/* Feed Header */}
           <div className="flex items-end justify-between gap-4">
             <div>
@@ -403,7 +420,7 @@ export default function HomePage() {
             post.type === 'photo' ? (
               <Card
                 key={post.id}
-                className="bg-white rounded-2xl border-[#EAE2D8] shadow-[0_2px_12px_rgba(59,49,44,0.03)] py-5"
+                className="gsap-feed-card bg-white rounded-2xl border-[#EAE2D8] shadow-[0_2px_12px_rgba(59,49,44,0.03)] py-5"
               >
                 <CardContent className="px-5 space-y-3.5">
                   <div className="flex items-center justify-between">
@@ -493,7 +510,7 @@ export default function HomePage() {
             ) : (
               <Card
                 key={post.id}
-                className="bg-white rounded-2xl border-[#EAE2D8] shadow-[0_2px_12px_rgba(59,49,44,0.03)] py-5"
+                className="gsap-feed-card bg-white rounded-2xl border-[#EAE2D8] shadow-[0_2px_12px_rgba(59,49,44,0.03)] py-5"
               >
                 <CardContent className="px-5 space-y-3.5">
                   <div className="flex items-center justify-between">
@@ -564,7 +581,7 @@ export default function HomePage() {
         </main>
 
         {/* Right Sidebar */}
-        <aside className="lg:col-span-3 space-y-5">
+        <aside className="gsap-home-col lg:col-span-3 lg:sticky lg:top-22 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto no-scrollbar space-y-5">
           {/* Prompt Card */}
           <Card className="rounded-2xl border-0 bg-[#F7DFE0] shadow-none py-5">
             <CardContent className="px-5 space-y-3">
@@ -590,40 +607,37 @@ export default function HomePage() {
             </CardContent>
           </Card>
 
-          {/* My Circle Card */}
+          {/* This Week's Moods Card */}
           <Card className="bg-white rounded-2xl border-[#EAE2D8] shadow-[0_2px_12px_rgba(59,49,44,0.03)] py-5">
             <CardContent className="px-5 space-y-4">
               <div className="flex items-center justify-between">
-                <h3 className="font-serif text-base text-[#2E2623]">My circle</h3>
-                <Button type="button" variant="ghost" size="xs" className="h-auto px-0 text-xs text-[#8D7F77] hover:text-[#3B312C] hover:bg-transparent cursor-pointer">
-                  View all
-                </Button>
+                <h3 className="font-serif text-base text-[#2E2623]">This week&apos;s moods</h3>
+                <span className="text-[11px] text-[#8D7F77]">Dec 1 – 7</span>
               </div>
 
-              <ul className="space-y-3">
-                {CIRCLE_MEMBERS.map((member) => (
-                  <li key={member.name} className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <Avatar className="size-8 border border-[#EAE2D8] shrink-0">
-                        <AvatarImage src={member.avatar} alt={member.name} className="object-cover" />
-                        <AvatarFallback>{member.initials}</AvatarFallback>
-                      </Avatar>
-                      <div className="min-w-0">
-                        <p className="text-xs font-medium text-[#2E2623] truncate">{member.name}</p>
-                        <p className="text-[11px] text-[#8D7F77] truncate">{member.status}</p>
-                      </div>
-                    </div>
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#D8CEC3] shrink-0" />
-                  </li>
+              <div className="grid grid-cols-7 gap-1.5 text-center">
+                {WEEKLY_MOODS.map((item, idx) => (
+                  <div key={idx} className="flex flex-col items-center gap-1.5">
+                    <span
+                      title={item.mood ?? 'No entry yet'}
+                      className={`w-7 h-7 rounded-full ${item.color}`}
+                    />
+                    <span className="text-[10px] text-[#8D7F77]">{item.day}</span>
+                  </div>
                 ))}
-              </ul>
+              </div>
+
+              <p className="text-xs text-[#7A6D66] leading-relaxed">
+                5 entries this week · Most felt:{' '}
+                <span className="font-medium text-[#8C4B52]">Grateful</span>
+              </p>
 
               <Button
                 type="button"
                 variant="secondary"
                 className="w-full rounded-xl bg-[#F5EFE8] hover:bg-[#EDE4DA] text-xs font-medium text-[#5E524C] cursor-pointer"
               >
-                + Invite a little sunshine
+                Log today&apos;s feeling
               </Button>
             </CardContent>
           </Card>
