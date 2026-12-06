@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { useGSAP } from '@gsap/react';
 import { useGoogleLogin } from '@react-oauth/google';
@@ -8,6 +8,7 @@ import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Separator } from '@/components/ui/separator';
 import { Alert } from '@/components/ui/alert';
+import { authenticate } from '@/lib/auth';
 
 const LOGIN_SLIDES = [
   '/images/img_login.jpg',
@@ -16,14 +17,19 @@ const LOGIN_SLIDES = [
   '/images/img4_login.jpg',
 ];
 
-export default function LoginPage({ onLoginSuccess, onSwitchToSignUp }) {
+export default function LoginPage({ onLoginSuccess, onSwitchToSignUp, authError = '' }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
   const [error, setError] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const containerRef = useRef(null);
+
+  useEffect(() => {
+    if (authError) setError(authError);
+  }, [authError]);
 
   useGSAP(
     () => {
@@ -80,17 +86,19 @@ export default function LoginPage({ onLoginSuccess, onSwitchToSignUp }) {
 
   const googleLogin = useGoogleLogin({
     onSuccess: async (tokenResponse) => {
+      setIsSubmitting(true);
       try {
-        const res = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
-          headers: { Authorization: `Bearer ${tokenResponse.access_token}` },
+        const user = await authenticate('google', {
+          accessToken: tokenResponse.access_token,
         });
-        const user = await res.json();
         setError('');
         setEmail(user.email || 'Google account');
         setSubmitted(true);
         onLoginSuccess?.(user);
-      } catch {
-        setError('Google Sign-In failed. Please try again.');
+      } catch (requestError) {
+        setError(requestError.message);
+      } finally {
+        setIsSubmitting(false);
       }
     },
     onError: () => {
@@ -98,15 +106,27 @@ export default function LoginPage({ onLoginSuccess, onSwitchToSignUp }) {
     },
   });
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     if (!email.trim() || !password.trim()) {
       setError('Please enter both your email and password.');
       return;
     }
     setError('');
-    setSubmitted(true);
-    onLoginSuccess?.();
+    setIsSubmitting(true);
+    try {
+      const user = await authenticate('login', {
+        identifier: email,
+        password,
+        rememberMe,
+      });
+      setSubmitted(true);
+      onLoginSuccess?.(user);
+    } catch (requestError) {
+      setError(requestError.message);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -125,7 +145,7 @@ export default function LoginPage({ onLoginSuccess, onSwitchToSignUp }) {
 
         <div className="gsap-login-hero relative z-10 max-w-sm text-center space-y-4">
           <p className="text-[11px] uppercase tracking-[0.18em] text-[#F7DFE0] font-medium">
-            Your little corner
+            Share even the littlest moments with me.
           </p>
           <h2 className="font-serif text-3xl leading-snug text-white">
             A little life, a lovely story.
@@ -145,7 +165,7 @@ export default function LoginPage({ onLoginSuccess, onSwitchToSignUp }) {
             <img
               src="/images/Dear 日記 logo.png"
               alt="Dear 日記 logo"
-              className="h-20 w-auto object-contain"
+              className="h-45 w-auto object-contain"
             />
           </div>
 
@@ -252,15 +272,17 @@ export default function LoginPage({ onLoginSuccess, onSwitchToSignUp }) {
               <Button
                 type="submit"
                 size="lg"
+                disabled={isSubmitting}
                 className="w-full rounded-full bg-[#EA9FA7] hover:bg-[#E28D96] active:bg-[#D97E88] text-white cursor-pointer"
               >
-                Open my diary
+                {isSubmitting ? 'Signing in…' : 'Open my diary'}
               </Button>
 
               <Button
                 type="button"
                 variant="outline"
                 size="lg"
+                disabled={isSubmitting}
                 onClick={() => googleLogin()}
                 className="w-full rounded-full bg-white hover:bg-[#FAF6F0] text-[#3B312C] border-[#EAE2D8] cursor-pointer gap-2.5"
               >

@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useGSAP } from '@gsap/react';
@@ -11,6 +11,10 @@ import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import { Card, CardContent } from '@/components/ui/card';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import ProfileMenu from '@/components/ProfileMenu';
+import ProfilePhotoModal from '@/components/ProfilePhotoModal';
+import EntryComposerModal from '@/components/EntryComposerModal';
+import { createPost, deletePost, fetchPosts, updatePost } from '@/lib/posts';
 
 const SHARED_ALBUMS = [
   {
@@ -39,7 +43,13 @@ const SHARED_ALBUMS = [
   },
 ];
 
-export default function MyProfile({ onNavigateHome }) {
+export default function MyProfile({ currentUser, onNavigateHome, onLogout }) {
+  const displayName = currentUser
+    ? `${currentUser.firstName} ${currentUser.lastName}`.trim()
+    : 'Kotone Kiyama';
+  const firstName = currentUser?.firstName || 'Kotone';
+  const handle = currentUser?.username ? `@${currentUser.username}` : '@nyan.kotone';
+
   const [activeTab, setActiveTab] = useState('My chapter');
   const [bio, setBio] = useState(
     'Finding joy in slow mornings, sweet treats, and the people who feel like home. Keeping the little moments here.'
@@ -49,7 +59,57 @@ export default function MyProfile({ onNavigateHome }) {
   const [draftBio, setDraftBio] = useState(bio);
   const [copiedLink, setCopiedLink] = useState(false);
   const [entryText, setEntryText] = useState('');
+  const [userPosts, setUserPosts] = useState([]);
+  const [openMenuPostId, setOpenMenuPostId] = useState(null);
+  const [isComposerOpen, setIsComposerOpen] = useState(false);
+  const [editingPost, setEditingPost] = useState(null);
+  const [viewedPhoto, setViewedPhoto] = useState(null);
   const containerRef = useRef(null);
+
+  useEffect(() => {
+    fetchPosts()
+      .then((allPosts) => setUserPosts(allPosts.filter((p) => p.isOwner)))
+      .catch(() => {});
+  }, []);
+
+  const handleQuickShare = async () => {
+    if (!entryText.trim()) return;
+    try {
+      const created = await createPost({
+        title: 'A little moment',
+        body: entryText.trim(),
+        feeling: 'Feeling grateful',
+      });
+      setUserPosts((prev) => [created, ...prev]);
+      setEntryText('');
+    } catch {
+      // Ignore if request fails
+    }
+  };
+
+  const handleSaveModalPost = async (payload) => {
+    if (editingPost) {
+      const updated = await updatePost(editingPost.id, {
+        ...payload,
+        image: payload.image ?? null,
+        thumbnail: payload.thumbnail ?? null,
+      });
+      setUserPosts((prev) => prev.map((p) => (p.id === editingPost.id ? updated : p)));
+    } else {
+      const created = await createPost(payload);
+      setUserPosts((prev) => [created, ...prev]);
+    }
+  };
+
+  const handleDeleteUserPost = async (postId) => {
+    setOpenMenuPostId(null);
+    try {
+      await deletePost(postId);
+      setUserPosts((prev) => prev.filter((p) => p.id !== postId));
+    } catch {
+      // Ignore if already deleted
+    }
+  };
 
   useGSAP(
     () => {
@@ -61,23 +121,35 @@ export default function MyProfile({ onNavigateHome }) {
           duration: 0.5,
           ease: 'power3.out',
         });
+      });
+    },
+    { scope: containerRef }
+  );
 
+  useGSAP(
+    () => {
+      const mm = gsap.matchMedia();
+      mm.add('(prefers-reduced-motion: no-preference)', () => {
         gsap.utils.toArray('.gsap-profile-scroll').forEach((card) => {
+          if (card.dataset.gsapAnimated) return;
+          card.dataset.gsapAnimated = 'true';
           gsap.from(card, {
             y: 24,
             opacity: 0,
             duration: 0.55,
             ease: 'power3.out',
+            clearProps: 'transform,opacity',
             scrollTrigger: {
               trigger: card,
-              start: 'top 90%',
+              start: 'top 92%',
               once: true,
             },
           });
         });
       });
+      ScrollTrigger.refresh();
     },
-    { scope: containerRef }
+    { scope: containerRef, dependencies: [userPosts.length] }
   );
 
   useGSAP(
@@ -220,10 +292,11 @@ export default function MyProfile({ onNavigateHome }) {
               </svg>
             </Button>
 
-            <Avatar className="size-8 border border-[#EAE2D8]">
-              <AvatarImage src="/images/Kotone.jpg" alt="Kotone Kiyama" className="object-cover" />
-              <AvatarFallback>KK</AvatarFallback>
-            </Avatar>
+            <ProfileMenu
+              displayName={displayName}
+              onEditProfile={handleOpenEditBio}
+              onLogout={onLogout}
+            />
           </div>
         </div>
       </header>
@@ -239,7 +312,7 @@ export default function MyProfile({ onNavigateHome }) {
               <AvatarFallback>KK</AvatarFallback>
             </Avatar>
             <div>
-              <p className="text-sm font-medium text-[#2E2623]">Kotone Kiyama</p>
+              <p className="text-sm font-medium text-[#2E2623]">{displayName}</p>
               <p className="text-xs text-[#8C4B52]">Your little corner</p>
             </div>
           </div>
@@ -327,14 +400,27 @@ export default function MyProfile({ onNavigateHome }) {
             <CardContent className="px-6 py-5 space-y-5">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="flex items-center gap-4">
-                  <Avatar className="size-18 border-4 border-white shadow-xs shrink-0 -mt-10 bg-white">
-                    <AvatarImage src="/images/Kotone.jpg" alt="Kotone Kiyama" className="object-cover" />
-                    <AvatarFallback>KK</AvatarFallback>
-                  </Avatar>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setViewedPhoto({
+                        src: '/images/Kotone.jpg',
+                        name: displayName,
+                        subtitle: handle,
+                      })
+                    }
+                    aria-label="View profile photo"
+                    className="rounded-full shrink-0 cursor-pointer hover:scale-105 transition-transform"
+                  >
+                    <Avatar className="size-18 border-4 border-white shadow-xs bg-white">
+                      <AvatarImage src="/images/Kotone.jpg" alt={displayName} className="object-cover" />
+                      <AvatarFallback>KK</AvatarFallback>
+                    </Avatar>
+                  </button>
                   <div>
-                    <h1 className="font-serif text-2xl text-[#2E2623]">Kotone Kiyama</h1>
+                    <h1 className="font-serif text-2xl text-[#2E2623]">{displayName}</h1>
                     <p className="text-xs text-[#8D7F77] mt-0.5">
-                      @nyan.kotone · I want biscoff cheskek, demanding ako
+                      {handle} · I want biscoff cheskek, demanding ako
                     </p>
                     <p className="text-xs text-[#7A6D66] mt-1.5">
                       24 entries · 3 shared albums · 18 in my circle
@@ -459,10 +545,23 @@ export default function MyProfile({ onNavigateHome }) {
                           <p className="font-serif text-sm text-[#2E2623]">{album.title}</p>
                           <p className="text-[11px] text-[#8D7F77]">{album.meta}</p>
                           <div className="flex items-center gap-1.5 mt-1.5">
-                            <Avatar className="size-4 border border-[#EAE2D8]">
-                              <AvatarImage src={album.avatar} alt={album.withLabel} className="object-cover" />
-                              <AvatarFallback className="text-[8px]">{album.initials}</AvatarFallback>
-                            </Avatar>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setViewedPhoto({
+                                  src: album.avatar,
+                                  name: album.withLabel,
+                                  subtitle: album.title,
+                                })
+                              }
+                              aria-label={`View ${album.withLabel} photo`}
+                              className="rounded-full cursor-pointer"
+                            >
+                              <Avatar className="size-4 border border-[#EAE2D8]">
+                                <AvatarImage src={album.avatar} alt={album.withLabel} className="object-cover" />
+                                <AvatarFallback className="text-[8px]">{album.initials}</AvatarFallback>
+                              </Avatar>
+                            </button>
                             <span className="text-[11px] text-[#7A6D66] truncate">{album.withLabel}</span>
                           </div>
                         </div>
@@ -497,7 +596,7 @@ export default function MyProfile({ onNavigateHome }) {
                 </div>
 
                 {/* Mini Composer */}
-                <Card className="gsap-profile-scroll bg-white rounded-2xl border-[#EAE2D8] shadow-[0_2px_12px_rgba(59,49,44,0.03)] py-4">
+                <Card className="bg-white rounded-2xl border-[#EAE2D8] shadow-[0_2px_12px_rgba(59,49,44,0.03)] py-4">
                   <CardContent className="px-5">
                     <div className="flex items-start gap-3">
                       <Avatar className="size-9 border border-[#EAE2D8] shrink-0">
@@ -508,10 +607,18 @@ export default function MyProfile({ onNavigateHome }) {
                         <p className="font-serif italic text-sm text-[#B85D67]">Dear Nikki,</p>
                         <Textarea
                           rows={2}
+                          readOnly
                           value={entryText}
-                          onChange={(e) => setEntryText(e.target.value)}
-                          placeholder="What's on your mind today, Kotone?"
-                          className="mt-1 min-h-0 border-0 shadow-none px-0 py-0 text-sm text-[#3B312C] placeholder:text-[#A69991] bg-transparent resize-none focus-visible:ring-0"
+                          onClick={() => {
+                            setEditingPost(null);
+                            setIsComposerOpen(true);
+                          }}
+                          onFocus={() => {
+                            setEditingPost(null);
+                            setIsComposerOpen(true);
+                          }}
+                          placeholder={`What's on your mind today, ${firstName}?`}
+                          className="mt-1 min-h-0 border-0 shadow-none px-0 py-0 text-sm text-[#3B312C] placeholder:text-[#A69991] bg-transparent resize-none focus-visible:ring-0 cursor-pointer"
                         />
                       </div>
                     </div>
@@ -520,16 +627,16 @@ export default function MyProfile({ onNavigateHome }) {
 
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <div className="flex items-center gap-4 text-xs text-[#7A6D66]">
-                        <button type="button" className="hover:text-[#3B312C] cursor-pointer">Photo</button>
-                        <button type="button" className="hover:text-[#3B312C] cursor-pointer">Video</button>
-                        <button type="button" className="hover:text-[#3B312C] cursor-pointer">Feeling</button>
+                        <button type="button" onClick={() => { setEditingPost(null); setIsComposerOpen(true); }} className="hover:text-[#3B312C] cursor-pointer">Photo</button>
+                        <button type="button" onClick={() => { setEditingPost(null); setIsComposerOpen(true); }} className="hover:text-[#3B312C] cursor-pointer">Video</button>
+                        <button type="button" onClick={() => { setEditingPost(null); setIsComposerOpen(true); }} className="hover:text-[#3B312C] cursor-pointer">Feeling</button>
                       </div>
                       <div className="flex items-center gap-3">
                         <span className="text-xs text-[#7A6D66]">My circle ▾</span>
                         <Button
                           type="button"
                           size="sm"
-                          onClick={() => setEntryText('')}
+                          onClick={() => { setEditingPost(null); setIsComposerOpen(true); }}
                           className="rounded-full bg-[#EA9FA7] hover:bg-[#E28D96] text-white text-xs px-4 cursor-pointer"
                         >
                           Share entry
@@ -538,6 +645,107 @@ export default function MyProfile({ onNavigateHome }) {
                     </div>
                   </CardContent>
                 </Card>
+
+                {/* User's Saved Posts */}
+                {userPosts.map((post) => (
+                  <Card key={post.id} className="gsap-profile-scroll bg-white rounded-2xl border-[#EAE2D8] shadow-[0_2px_12px_rgba(59,49,44,0.03)] py-5">
+                    <CardContent className="px-5 space-y-3.5">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-3">
+                          <Avatar className="size-9 border border-[#EAE2D8]">
+                            <AvatarImage src={post.avatar} alt={post.author} className="object-cover" />
+                            <AvatarFallback>{post.initials}</AvatarFallback>
+                          </Avatar>
+                          <div>
+                            <p className="text-sm font-medium text-[#2E2623]">{post.author}</p>
+                            <p className="text-[11px] text-[#8D7F77]">
+                              {post.time} · {post.visibility}
+                            </p>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          {post.feeling && (
+                            <Badge variant="secondary" className="rounded-full bg-[#EEF2EA] text-[#5E6856] border-0 font-normal text-[11px] px-3 py-1">
+                              {post.feeling}
+                            </Badge>
+                          )}
+                          <div className="relative">
+                            <button
+                              type="button"
+                              onClick={() => setOpenMenuPostId((prev) => (prev === post.id ? null : post.id))}
+                              className="text-[#8D7F77] hover:text-[#3B312C] text-xs px-1 cursor-pointer"
+                            >
+                              •••
+                            </button>
+                            {openMenuPostId === post.id && (
+                              <div className="absolute right-0 mt-1.5 w-36 rounded-2xl bg-white border border-[#EAE2D8] shadow-[0_10px_28px_rgba(59,49,44,0.1)] p-1.5 z-30">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setOpenMenuPostId(null);
+                                    setEditingPost(post);
+                                    setIsComposerOpen(true);
+                                  }}
+                                  className="w-full text-left px-3 py-1.5 rounded-xl text-xs text-[#3B312C] hover:bg-[#FAF6F0] transition-colors cursor-pointer"
+                                >
+                                  Edit entry
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteUserPost(post.id)}
+                                  className="w-full text-left px-3 py-1.5 rounded-xl text-xs text-[#B85D67] hover:bg-[#F7DFE0]/50 transition-colors cursor-pointer"
+                                >
+                                  Delete entry
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div>
+                        <h3 className="font-serif text-xl text-[#2E2623]">{post.title}</h3>
+                        {post.body && (
+                          <p className="text-xs sm:text-sm text-[#5E524C] mt-1.5 leading-relaxed">
+                            {post.body}
+                          </p>
+                        )}
+                      </div>
+
+                      {post.image && (
+                        <img
+                          src={post.image}
+                          alt={post.title}
+                          onClick={() =>
+                            setViewedPhoto({
+                              src: post.image,
+                              name: post.title,
+                              subtitle: `By ${post.author}`,
+                              fullSize: true,
+                            })
+                          }
+                          className="w-full h-64 object-cover rounded-xl cursor-pointer hover:opacity-95 transition-opacity"
+                        />
+                      )}
+
+                      {post.thumbnail && (
+                        <video
+                          src={post.thumbnail}
+                          controls
+                          className="w-full max-h-64 rounded-xl bg-black"
+                        />
+                      )}
+
+                      <div className="flex items-center justify-between pt-1 text-xs text-[#7A6D66]">
+                        <div className="flex items-center gap-5">
+                          <span>♡ {post.likes}</span>
+                          <span>{post.comments} comments</span>
+                        </div>
+                        <span>Bookmark</span>
+                      </div>
+                    </CardContent>
+                  </Card>
+                ))}
 
                 {/* Sample Diary Post */}
                 <Card className="gsap-profile-scroll bg-white rounded-2xl border-[#EAE2D8] shadow-[0_2px_12px_rgba(59,49,44,0.03)] py-5">
@@ -549,7 +757,7 @@ export default function MyProfile({ onNavigateHome }) {
                           <AvatarFallback>KK</AvatarFallback>
                         </Avatar>
                         <div>
-                          <p className="text-sm font-medium text-[#2E2623]">Kotone Kiyama</p>
+                          <p className="text-sm font-medium text-[#2E2623]">{displayName}</p>
                           <p className="text-[11px] text-[#8D7F77]">
                             Today · My circle · I lob cheskeks
                           </p>
@@ -573,7 +781,15 @@ export default function MyProfile({ onNavigateHome }) {
                     <img
                       src="https://images.unsplash.com/photo-1533134242443-d4fd215305ad?auto=format&fit=crop&w=900&q=80"
                       alt="A slice of happiness"
-                      className="w-full h-64 object-cover rounded-xl"
+                      onClick={() =>
+                        setViewedPhoto({
+                          src: 'https://images.unsplash.com/photo-1533134242443-d4fd215305ad?auto=format&fit=crop&w=900&q=80',
+                          name: 'A slice of happiness',
+                          subtitle: `By ${displayName}`,
+                          fullSize: true,
+                        })
+                      }
+                      className="w-full h-64 object-cover rounded-xl cursor-pointer hover:opacity-95 transition-opacity"
                     />
 
                     <div className="flex items-center justify-between pt-1 text-xs text-[#7A6D66]">
@@ -672,6 +888,23 @@ export default function MyProfile({ onNavigateHome }) {
           </Card>
         </div>
       )}
+      <EntryComposerModal
+        key={editingPost?.id || (isComposerOpen ? 'new' : 'closed')}
+        isOpen={isComposerOpen}
+        editingPost={editingPost}
+        displayName={displayName}
+        firstName={firstName}
+        onClose={() => {
+          setIsComposerOpen(false);
+          setEditingPost(null);
+        }}
+        onSave={handleSaveModalPost}
+      />
+
+      <ProfilePhotoModal
+        photo={viewedPhoto}
+        onClose={() => setViewedPhoto(null)}
+      />
     </div>
   );
 }

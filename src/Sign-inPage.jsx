@@ -19,6 +19,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { authenticate } from '@/lib/auth';
 
 const MONTHS = [
   'January', 'February', 'March', 'April', 'May', 'June',
@@ -43,6 +44,7 @@ export default function SignInPage({ onSignUpSuccess, onSwitchToLogin }) {
   });
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const containerRef = useRef(null);
 
   useGSAP(
@@ -69,7 +71,7 @@ export default function SignInPage({ onSignUpSuccess, onSwitchToLogin }) {
     setForm((prev) => ({ ...prev, [field]: value }));
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     if (
       !form.firstName.trim() ||
@@ -86,7 +88,15 @@ export default function SignInPage({ onSignUpSuccess, onSwitchToLogin }) {
       return;
     }
     setError('');
-    onSignUpSuccess?.(form);
+    setIsSubmitting(true);
+    try {
+      const user = await authenticate('signup', form);
+      onSignUpSuccess?.(user);
+    } catch (requestError) {
+      setError(requestError.message);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const inputClass =
@@ -311,6 +321,9 @@ export default function SignInPage({ onSignUpSuccess, onSwitchToLogin }) {
                   {showPassword ? 'Hide' : 'Show'}
                 </Button>
               </div>
+              <p className="text-[11px] text-[#A69991]">
+                Use at least 8 characters.
+              </p>
             </div>
 
             {/* Terms Notice */}
@@ -335,9 +348,10 @@ export default function SignInPage({ onSignUpSuccess, onSwitchToLogin }) {
               <Button
                 type="submit"
                 size="lg"
+                disabled={isSubmitting}
                 className="w-full rounded-full bg-[#EA9FA7] hover:bg-[#E28D96] active:bg-[#D97E88] text-white cursor-pointer"
               >
-                Submit
+                {isSubmitting ? 'Creating your diary…' : 'Submit'}
               </Button>
 
               <Button
